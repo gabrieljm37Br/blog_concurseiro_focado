@@ -13,6 +13,11 @@ import {
   renderMathCardsInHtml,
 } from "@/lib/katexHelper";
 import {
+  handleDelegatedMindMapClick,
+  handleDelegatedMindMapKeyDown,
+  hydrateMindMapsInContainer,
+} from "@/lib/mindmapHelper";
+import {
   cleanAndSanitizeArticleHtml,
   extractStudyDataFromContentHtml,
   getArticleVisibility,
@@ -147,6 +152,7 @@ export default function ArticleClient({ initialPost, initialFlashcards = [], slu
     if (containers.length === 0) return;
     containers.forEach((container) => {
       hydrateMathInContainer(container);
+      hydrateMindMapsInContainer(container);
     });
   }, [post?.content, isFocusMode, fontSizeLevel]);
 
@@ -214,12 +220,28 @@ export default function ArticleClient({ initialPost, initialFlashcards = [], slu
       const mnemonicPill = target.closest(".mnemonico-grid span") as HTMLElement | null;
       if (mnemonicPill) {
         mnemonicPill.classList.toggle("active");
+        return;
+      }
+
+      const ownerContainer = (event.currentTarget as HTMLElement | null) || containers[0];
+      if (ownerContainer && handleDelegatedMindMapClick(event, ownerContainer)) {
+        return;
       }
     };
 
-    containers.forEach((container) => container.addEventListener("click", handleDelegatedClick));
+    const handleDelegatedKeyDown = (event: KeyboardEvent) => {
+      handleDelegatedMindMapKeyDown(event);
+    };
+
+    containers.forEach((container) => {
+      container.addEventListener("click", handleDelegatedClick);
+      container.addEventListener("keydown", handleDelegatedKeyDown);
+    });
     return () => {
-      containers.forEach((container) => container.removeEventListener("click", handleDelegatedClick));
+      containers.forEach((container) => {
+        container.removeEventListener("click", handleDelegatedClick);
+        container.removeEventListener("keydown", handleDelegatedKeyDown);
+      });
     };
   }, [post?.content, isFocusMode]);
 
@@ -345,7 +367,7 @@ export default function ArticleClient({ initialPost, initialFlashcards = [], slu
     let rawText = "";
     if (articleContainer) {
       const clone = articleContainer.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll(".btn-copiar-lei, .btn-copy-math, .katex-mathml, button, svg, script, style, .estudo-spoiler summary").forEach(el => el.remove());
+      clone.querySelectorAll(".btn-copiar-lei, .btn-copy-math, .katex-mathml, .mindmap-toolbar, .mindmap-canvas-wrap, .mindmap-jump-btn, button, svg, script, style, .estudo-spoiler summary").forEach(el => el.remove());
       rawText = clone.innerText || clone.textContent || "";
     } else {
       rawText = (post?.summary || "") + ". " + (post?.content || "").replace(/<[^>]*>/g, " ");

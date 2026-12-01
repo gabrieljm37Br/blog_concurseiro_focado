@@ -52,6 +52,12 @@ import {
   renderMathCardsInHtml,
   restoreLatexFromRenderedHtml,
 } from "@/lib/katexHelper";
+import {
+  handleDelegatedMindMapClick,
+  handleDelegatedMindMapKeyDown,
+  hydrateMindMapsInContainer,
+  stripGeneratedMindMapSvg,
+} from "@/lib/mindmapHelper";
 import { 
   DicaGradientIcon, 
   PegadinhaGradientIcon, 
@@ -141,7 +147,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
 
   const sanitizeArticleHtml = (html: string): string => {
     if (!html) return "";
-    return restoreLatexFromRenderedHtml(html)
+    return stripGeneratedMindMapSvg(restoreLatexFromRenderedHtml(html))
       .replace(/<!DOCTYPE[^>]*>/gi, "")
       .replace(/<\/?(html|head|body)[^>]*>/gi, "")
       .replace(/<style[\s\S]*?<\/style>/gi, "")
@@ -348,8 +354,10 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
       if (currentClean !== targetClean) {
         editableRef.current.innerHTML = value;
         hydrateMathInContainer(editableRef.current);
+        hydrateMindMapsInContainer(editableRef.current);
       } else if (editableRef.current.innerHTML === value) {
         hydrateMathInContainer(editableRef.current);
+        hydrateMindMapsInContainer(editableRef.current);
       }
     }
   }, [value, editorMode]);
@@ -363,17 +371,40 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
     [value]
   );
 
-  // Auto-render KaTeX math in Live Preview & Visual Editor
+  // Auto-render KaTeX math & Mind Map curves in Live Preview & Visual Editor
   useEffect(() => {
     if (typeof window === "undefined") return;
     const previewContainer = document.getElementById("editor-live-preview");
     if (previewContainer) {
       hydrateMathInContainer(previewContainer);
+      hydrateMindMapsInContainer(previewContainer);
     }
     if (editableRef.current && document.activeElement !== editableRef.current) {
       hydrateMathInContainer(editableRef.current);
+      hydrateMindMapsInContainer(editableRef.current);
     }
   }, [value, showPreview, editorMode]);
+
+  // Interactive Mind Map delegation inside Live Preview panel
+  useEffect(() => {
+    if (typeof window === "undefined" || !showPreview) return;
+    const previewContainer = document.getElementById("editor-live-preview");
+    if (!previewContainer) return;
+
+    const onPreviewClick = (e: MouseEvent) => {
+      handleDelegatedMindMapClick(e, previewContainer);
+    };
+    const onPreviewKeyDown = (e: KeyboardEvent) => {
+      handleDelegatedMindMapKeyDown(e);
+    };
+
+    previewContainer.addEventListener("click", onPreviewClick);
+    previewContainer.addEventListener("keydown", onPreviewKeyDown);
+    return () => {
+      previewContainer.removeEventListener("click", onPreviewClick);
+      previewContainer.removeEventListener("keydown", onPreviewKeyDown);
+    };
+  }, [showPreview, value]);
 
   // Handle user typing inside contentEditable Visual mode
   const handleEditableInput = () => {
@@ -599,7 +630,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
   };
 
   // Helper to insert special concurseiro callout blocks & interactive design components
-  const insertCallout = (type: "dica" | "alerta" | "lei" | "spoiler" | "mnemonico" | "formula" | "grafico" | "fluxograma" | "fluxograma-v" | "fluxograma-misto" | "venn" | "tabela" | "questao-certo-errado" | "questao-multipla-escolha") => {
+  const insertCallout = (type: "dica" | "alerta" | "lei" | "spoiler" | "mnemonico" | "formula" | "grafico" | "fluxograma" | "fluxograma-v" | "fluxograma-misto" | "mapa-mental" | "venn" | "tabela" | "questao-certo-errado" | "questao-multipla-escolha") => {
     let snippet = "";
     if (type === "dica") {
       snippet = `<div class="callout-dica">
@@ -749,6 +780,111 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
         <p class="text-slate-300">Abertura de inquérito disciplinar.</p>
       </div>
     </div>
+  </div>
+</div>`;
+    } else if (type === "mapa-mental") {
+      snippet = `<div class="mindmap-card">
+  <div class="mindmap-header">
+    <div class="mindmap-header-left">
+      <span class="mindmap-badge">🗺️ MAPA MENTAL INTERATIVO</span>
+      <span class="mindmap-subtitle">Clique em qualquer nó para inspecionar conceitos, exemplos e pegadinhas</span>
+    </div>
+  </div>
+  <div class="mindmap-toolbar" role="group" aria-label="Filtrar classificação do mapa mental">
+    <span class="mindmap-toolbar-label">Filtrar classificação:</span>
+    <div class="mindmap-filter-row">
+      <button type="button" class="mindmap-filter-chip" data-filter="all" aria-pressed="true">Todas (5)</button>
+      <button type="button" class="mindmap-filter-chip" data-filter="volitivo" aria-pressed="false">Desfazimento Volitivo (3)</button>
+      <button type="button" class="mindmap-filter-chip" data-filter="nao-volitivo" aria-pressed="false">Sem Manifestação Volitiva (2)</button>
+    </div>
+  </div>
+  <div class="mindmap-workspace">
+    <div class="mindmap-canvas-wrap">
+      <div class="mindmap-stage">
+        <div class="mindmap-tree">
+          <div class="mindmap-col">
+            <div class="mindmap-node mindmap-node--root" role="button" tabindex="0" data-node="root" data-kind="all" aria-selected="false">
+              <strong class="mindmap-node-title">Extinção do Ato</strong>
+              <span class="mindmap-node-sub">Visão geral</span>
+            </div>
+          </div>
+          <div class="mindmap-col">
+            <div class="mindmap-node" role="button" tabindex="0" data-node="natural" data-parent="root" data-kind="nao-volitivo" aria-selected="false">
+              <strong class="mindmap-node-title">Cumprimento Natural</strong>
+              <span class="mindmap-node-sub">Esgotamento · termo final</span>
+            </div>
+            <div class="mindmap-node" role="button" tabindex="0" data-node="retirada" data-parent="root" data-kind="all" aria-selected="false">
+              <strong class="mindmap-node-title">Retirada Estatal</strong>
+              <span class="mindmap-node-sub">Supressão por outro ato/lei</span>
+            </div>
+          </div>
+          <div class="mindmap-col">
+            <div class="mindmap-group-box">
+              <span class="mindmap-group-label">Desfazimento Volitivo</span>
+              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="revogacao" data-parent="retirada" data-kind="volitivo" aria-selected="false">
+                <strong class="mindmap-node-title">Revogação</strong>
+                <span class="mindmap-node-sub">Mérito · ex nunc</span>
+              </div>
+              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="anulacao" data-parent="retirada" data-kind="volitivo" aria-selected="true">
+                <strong class="mindmap-node-title">Anulação</strong>
+                <span class="mindmap-node-sub">Ilegalidade · ex tunc</span>
+              </div>
+              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="cassacao" data-parent="retirada" data-kind="volitivo" aria-selected="false">
+                <strong class="mindmap-node-title">Cassação</strong>
+                <span class="mindmap-node-sub">Descumpriu condição</span>
+              </div>
+            </div>
+            <div class="mindmap-node mindmap-node--alert" role="button" tabindex="0" data-node="caducidade" data-parent="retirada" data-kind="nao-volitivo" aria-selected="false">
+              <strong class="mindmap-node-title">Caducidade</strong>
+              <span class="mindmap-node-sub">Norma posterior · não volitivo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <aside class="mindmap-detail-panel" aria-live="polite">
+      <div class="mindmap-detail-item" data-node-panel="root">
+        <span class="mindmap-detail-badge">Visão Geral</span>
+        <h4 class="mindmap-detail-title">Extinção dos Atos Administrativos</h4>
+        <p class="mindmap-detail-desc">Cessação definitiva dos efeitos jurídicos do ato pelo cumprimento natural ou por modalidades de retirada.</p>
+        <div class="mindmap-detail-alert"><strong>⚠️ Foco em prova:</strong> Separe o desfazimento volitivo (anulação, revogação e cassação) das demais formas.</div>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="natural">
+        <span class="mindmap-detail-badge mindmap-detail-badge--dica">Extinção Natural</span>
+        <h4 class="mindmap-detail-title">Cumprimento dos Efeitos</h4>
+        <p class="mindmap-detail-desc">O ato esgota naturalmente seu conteúdo jurídico ou alcança seu termo final.</p>
+        <div class="mindmap-detail-example"><strong>💡 Exemplo prático:</strong> Gozo integral de férias pelo servidor público.</div>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="retirada">
+        <span class="mindmap-detail-badge mindmap-detail-badge--lei">Tronco Principal</span>
+        <h4 class="mindmap-detail-title">Retirada Estatal</h4>
+        <p class="mindmap-detail-desc">Abrange cinco espécies: revogação, anulação, cassação, caducidade e contraposição.</p>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="revogacao">
+        <span class="mindmap-detail-badge">Desfazimento Volitivo</span>
+        <h4 class="mindmap-detail-title">Revogação</h4>
+        <p class="mindmap-detail-desc">Retirada de ato discricionário válido por conveniência e oportunidade, com efeitos prospectivos (<em>ex nunc</em>).</p>
+        <div class="mindmap-detail-alert"><strong>⚠️ Pegadinha:</strong> O Poder Judiciário não revoga atos praticados pelos demais Poderes.</div>
+      </div>
+      <div class="mindmap-detail-item active" data-node-panel="anulacao">
+        <span class="mindmap-detail-badge mindmap-detail-badge--lei">Desfazimento Volitivo</span>
+        <h4 class="mindmap-detail-title">Anulação (Invalidação)</h4>
+        <p class="mindmap-detail-desc">Desfazimento de ato ilegal ou ilegítimo pela Administração ou pelo Judiciário, com efeitos retroativos (<em>ex tunc</em>).</p>
+        <div class="mindmap-detail-example"><strong>💡 Exemplo prático:</strong> Verba ilegal recebida de boa-fé dispensa restituição pelo servidor.</div>
+        <div class="mindmap-detail-alert"><strong>⚠️ Ponto crítico:</strong> Decai em 5 anos para atos favoráveis, salvo má-fé ou afronta flagrante à CF.</div>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="cassacao">
+        <span class="mindmap-detail-badge mindmap-detail-badge--lei">Desfazimento Volitivo</span>
+        <h4 class="mindmap-detail-title">Cassação</h4>
+        <p class="mindmap-detail-desc">Extinção motivada pelo descumprimento superveniente de requisito exigido do beneficiário para manter o ato.</p>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="caducidade">
+        <span class="mindmap-detail-badge mindmap-detail-badge--alert">Não Volitivo · Pegadinha</span>
+        <h4 class="mindmap-detail-title">Caducidade</h4>
+        <p class="mindmap-detail-desc">Extinção decorrente de nova lei posterior incompatível com o uso antes permitido pelo ato.</p>
+        <div class="mindmap-detail-alert"><strong>⚠️ Pegadinha clássica:</strong> Caducidade independe de manifestação volitiva; não confunda com cassação!</div>
+      </div>
+    </aside>
   </div>
 </div>`;
     } else if (type === "venn") {
@@ -1315,6 +1451,15 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
             title="Inserir Fluxograma Misto (com nó de decisão e ramos SIM/NÃO)"
           >
             <GitMerge className="w-3.5 h-3.5 shrink-0" /> Fluxograma Misto
+          </button>
+
+          <button
+            type="button"
+            onClick={() => insertCallout("mapa-mental")}
+            className="px-2.5 py-1 rounded-xl bg-emerald-700 text-white text-xs font-black shadow-md hover:bg-emerald-600 transition-all flex items-center gap-1 cursor-pointer"
+            title="Inserir Mapa Mental Interativo (Árvore com Curvas Bézier + Painel de Inspeção)"
+          >
+            <Brain className="w-3.5 h-3.5 shrink-0" /> Mapa Mental
           </button>
 
           <button

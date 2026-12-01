@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { isAdminUser } from "@/lib/adminAuth";
 import { extractStudyDataFromContentHtml } from "@/lib/articleSecurity";
 import { restoreLatexFromRenderedHtml } from "@/lib/katexHelper";
+import { stripGeneratedMindMapSvg } from "@/lib/mindmapHelper";
 import { AI_SYSTEM_PROMPT_ARTIGOS, buildArticleAiPrompt } from "@/data/ai_prompt_instructions";
 import { INITIAL_DEFAULT_DISCIPLINAS } from "@/data/categories";
 import { 
@@ -620,7 +621,7 @@ export default function AdminPage() {
 
   const cleanArticleHtmlForStorage = (html: string): string => {
     if (!html) return "";
-    return restoreLatexFromRenderedHtml(html)
+    return stripGeneratedMindMapSvg(restoreLatexFromRenderedHtml(html))
       .replace(/<!DOCTYPE[^>]*>/gi, "")
       .replace(/<\/?(html|head|body)[^>]*>/gi, "")
       .replace(/<style[\s\S]*?<\/style>/gi, "")

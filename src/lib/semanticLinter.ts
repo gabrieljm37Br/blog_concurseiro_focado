@@ -179,6 +179,62 @@ export function runSemanticLinter(input: SemanticLintInput): SemanticLintReport 
     }
   }
 
+  // Verifica integridade estrutural de Mapas Mentais Interativos (.mindmap-card)
+  if (/\bmindmap-card\b/i.test(html)) {
+    const mindmapBlocks = html
+      .split(/<(?:div|section)\b[^>]*\bclass=["'][^"']*\bmindmap-card\b[^"']*["'][^>]*>/i)
+      .slice(1);
+
+    mindmapBlocks.forEach((block, idx) => {
+      const nodeIds = new Set<string>();
+      for (const m of block.matchAll(/\bdata-node=["']([^"']+)["']/gi)) {
+        const id = m[1].trim();
+        if (id) nodeIds.add(id);
+      }
+
+      const panelIds = new Set<string>();
+      for (const m of block.matchAll(/\bdata-node-panel=["']([^"']+)["']/gi)) {
+        const id = m[1].trim();
+        if (id) panelIds.add(id);
+      }
+
+      if (nodeIds.size > 0 && panelIds.size > 0) {
+        const missingPanels = Array.from(nodeIds).filter((id) => !panelIds.has(id));
+        if (missingPanels.length > 0) {
+          warnings.push({
+            code: "MINDMAP_MISSING_PANEL",
+            severity: "warning",
+            message: `Mapa Mental #${idx + 1}: nó(s) sem cartão correspondente no painel lateral (${missingPanels.join(", ")}).`,
+          });
+        }
+      }
+
+      const orphanParents: string[] = [];
+      for (const m of block.matchAll(/\bdata-parent=["']([^"']+)["']/gi)) {
+        const parentId = m[1].trim();
+        if (parentId && !nodeIds.has(parentId) && !orphanParents.includes(parentId)) {
+          orphanParents.push(parentId);
+        }
+      }
+      if (orphanParents.length > 0) {
+        warnings.push({
+          code: "MINDMAP_INVALID_PARENT",
+          severity: "warning",
+          message: `Mapa Mental #${idx + 1}: data-parent referencia nó inexistente (${orphanParents.join(", ")}).`,
+        });
+      }
+
+      const detailPanelMatch = block.match(/<aside\b[^>]*\bmindmap-detail-panel\b[^>]*>[\s\S]*?<\/aside>/i);
+      if (detailPanelMatch && /<h[23]\b/i.test(detailPanelMatch[0])) {
+        warnings.push({
+          code: "MINDMAP_HEADING_LEVEL",
+          severity: "warning",
+          message: `Mapa Mental #${idx + 1}: use <h4> (nunca <h2> ou <h3>) dentro de .mindmap-detail-panel para não poluir o Sumário Automático.`,
+        });
+      }
+    });
+  }
+
   // 3. Mídia & OpenGraph
   if (!featuredImage) {
     warnings.push({
@@ -186,11 +242,14 @@ export function runSemanticLinter(input: SemanticLintInput): SemanticLintReport 
       severity: "warning",
       message: "Nenhuma imagem de capa definida (será usada a capa padrão do portal).",
     });
-  } else if (featuredImage.startsWith("data:image/")) {
+  } else if (
+    featuredImage.startsWith("data:image/") &&
+    (!featuredImage.startsWith("data:image/webp;base64,") || featuredImage.length > 350_000)
+  ) {
     warnings.push({
       code: "BASE64_COVER_IMAGE",
       severity: "warning",
-      message: "Capa em Base64 (Data URI): redes sociais (WhatsApp/X/LinkedIn) não exibem Data URIs em og:image. Prefira URL HTTPS via Supabase Storage.",
+      message: "Capa em Base64 não otimizada: prefira URL HTTPS via Supabase Storage ou Data URI WebP otimizado (< 250 KB).",
     });
   }
 
@@ -203,11 +262,12 @@ export function runSemanticLinter(input: SemanticLintInput): SemanticLintReport 
       });
     }
 
-    const checkQuestionBounds = (list: any[] | undefined, label: string) => {
+    const checkQuestionBounds = (list: unknown, label: string) => {
       if (!Array.isArray(list)) return;
-      list.forEach((q, idx) => {
-        const optsLen = Array.isArray(q?.options) ? q.options.length : 0;
-        const cIdx = typeof q?.correctIndex === "number" ? q.correctIndex : -1;
+      list.forEach((raw: unknown, idx: number) => {
+        const q = (raw && typeof raw === "object" ? raw : {}) as { options?: unknown; correctIndex?: unknown };
+        const optsLen = Array.isArray(q.options) ? q.options.length : 0;
+        const cIdx = typeof q.correctIndex === "number" ? q.correctIndex : -1;
         if (optsLen >= 2 && (cIdx < 0 || cIdx >= optsLen)) {
           errors.push({
             code: "INVALID_CORRECT_INDEX",
@@ -218,7 +278,7 @@ export function runSemanticLinter(input: SemanticLintInput): SemanticLintReport 
       });
     };
 
-    const sd = (validation.data || input.study_data) as Record<string, any>;
+    const sd = (validation.data || input.study_data) as Record<string, unknown>;
     checkQuestionBounds(sd.questions, "Questão");
     checkQuestionBounds(sd.simulados, "Simulado");
   }

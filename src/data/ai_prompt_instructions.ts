@@ -152,6 +152,102 @@ Execute TODO O PROCESSO DE PONTA A PONTA ATÉ A PUBLICAÇÃO DIRETA NO SUPABASE 
   </div>
 </div>
 
+• Mapa Mental Interativo no Corpo do Artigo (\`mindmap-card\` — inclua sempre que o tema tiver classificações, espécies, modalidades, atributos ou ramificações doutrinárias):
+Regras obrigatórias do Mapa Mental (Linter 100/100):
+- NÃO escreva coordenadas \`<svg>\` nem \`onclick\`: o portal desenha automaticamente as curvas Bézier SVG conectando cada nó \`data-parent="id-do-pai"\` ao \`data-node="id-do-pai"\` e hidrata cliques, filtros e teclado.
+- Organize \`mindmap-tree\` em 2 ou 3 colunas \`<div class="mindmap-col">\` (Col 1: nó raiz \`mindmap-node--root\` sem \`data-parent\`; Col 2: troncos com \`data-parent="root"\`; Col 3 opcional: sub-ramos, podendo agrupar subconjuntos em \`<div class="mindmap-group-box"><span class="mindmap-group-label">Grupo</span>...</div>\`).
+- Variantes de cor nos nós: padrão (neutro), \`mindmap-node--root\` (raiz esmeralda), \`mindmap-node--volitivo\` ou \`mindmap-node--lei\` (destaque púrpura), \`mindmap-node--alert\` (exceção/pegadinha âmbar), \`mindmap-node--dica\` (esmeralda suave).
+- Variantes de badge no painel: padrão (azul), \`mindmap-detail-badge--lei\` (púrpura), \`mindmap-detail-badge--dica\` (esmeralda), \`mindmap-detail-badge--alert\` (âmbar).
+- TODO \`data-node="X"\` DEVE ter seu respectivo \`<div class="mindmap-detail-item" data-node-panel="X">\` dentro de \`<aside class="mindmap-detail-panel" aria-live="polite">\` (adicione a classe \`active\` no item correspondente ao nó com \`aria-selected="true"\`).
+- Use SEMPRE \`<h4 class="mindmap-detail-title">\` dentro do painel lateral (NUNCA \`<h2>\` ou \`<h3>\`, para não poluir o Sumário ToC). No link \`mindmap-jump-btn\`, aponte \`href="#palavra-chave"\` para o tema de um \`<h2>\`/\`<h3>\` real do artigo.
+
+<div class="mindmap-card">
+  <div class="mindmap-header">
+    <div class="mindmap-header-left">
+      <span class="mindmap-badge">🗺️ MAPA MENTAL INTERATIVO</span>
+      <span class="mindmap-subtitle">Classificação Sistemática • Clique em qualquer nó para inspecionar</span>
+    </div>
+  </div>
+  <div class="mindmap-toolbar" role="group" aria-label="Filtrar classificação do mapa mental">
+    <span class="mindmap-toolbar-label">Filtrar classificação:</span>
+    <div class="mindmap-filter-row">
+      <button type="button" class="mindmap-filter-chip" data-filter="all" aria-pressed="true">Todas (N)</button>
+      <button type="button" class="mindmap-filter-chip" data-filter="grupo-a" aria-pressed="false">Grupo A (X)</button>
+      <button type="button" class="mindmap-filter-chip" data-filter="grupo-b" aria-pressed="false">Grupo B (Y)</button>
+    </div>
+  </div>
+  <div class="mindmap-workspace">
+    <div class="mindmap-canvas-wrap">
+      <div class="mindmap-stage">
+        <div class="mindmap-tree">
+          <div class="mindmap-col">
+            <div class="mindmap-node mindmap-node--root" role="button" tabindex="0" data-node="root" data-kind="all" aria-selected="false">
+              <strong class="mindmap-node-title">Tema Central</strong>
+              <span class="mindmap-node-sub">Visão geral</span>
+            </div>
+          </div>
+          <div class="mindmap-col">
+            <div class="mindmap-node" role="button" tabindex="0" data-node="ramo-1" data-parent="root" data-kind="grupo-b" aria-selected="false">
+              <strong class="mindmap-node-title">Tronco 1</strong>
+              <span class="mindmap-node-sub">Resumo curto</span>
+            </div>
+            <div class="mindmap-node" role="button" tabindex="0" data-node="ramo-2" data-parent="root" data-kind="all" aria-selected="false">
+              <strong class="mindmap-node-title">Tronco Ramificado</strong>
+              <span class="mindmap-node-sub">Subespécies</span>
+            </div>
+          </div>
+          <div class="mindmap-col">
+            <div class="mindmap-group-box">
+              <span class="mindmap-group-label">Destaque Doutrinário</span>
+              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="sub-1" data-parent="ramo-2" data-kind="grupo-a" aria-selected="true">
+                <strong class="mindmap-node-title">Espécie Principal</strong>
+                <span class="mindmap-node-sub">Palavra-chave · efeito</span>
+              </div>
+            </div>
+            <div class="mindmap-node mindmap-node--alert" role="button" tabindex="0" data-node="sub-2" data-parent="ramo-2" data-kind="grupo-b" aria-selected="false">
+              <strong class="mindmap-node-title">Exceção / Pegadinha</strong>
+              <span class="mindmap-node-sub">Atenção em prova</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <aside class="mindmap-detail-panel" aria-live="polite">
+      <div class="mindmap-detail-item" data-node-panel="root">
+        <span class="mindmap-detail-badge">Visão Geral</span>
+        <h4 class="mindmap-detail-title">Tema Central</h4>
+        <p class="mindmap-detail-desc">Síntese estrutural do instituto e como a banca cobra a classificação.</p>
+        <div class="mindmap-detail-alert"><strong>⚠️ Foco em prova:</strong> Distinção essencial cobrada pelas bancas.</div>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="ramo-1">
+        <span class="mindmap-detail-badge mindmap-detail-badge--dica">Grupo B</span>
+        <h4 class="mindmap-detail-title">Tronco 1</h4>
+        <p class="mindmap-detail-desc">Explicação técnica objetiva do conceito.</p>
+        <div class="mindmap-detail-example"><strong>💡 Exemplo prático:</strong> Situação concreta de aplicação.</div>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="ramo-2">
+        <span class="mindmap-detail-badge mindmap-detail-badge--lei">Tronco Principal</span>
+        <h4 class="mindmap-detail-title">Tronco Ramificado</h4>
+        <p class="mindmap-detail-desc">Explicação das subespécies derivadas deste tronco.</p>
+      </div>
+      <div class="mindmap-detail-item active" data-node-panel="sub-1">
+        <span class="mindmap-detail-badge mindmap-detail-badge--lei">Grupo A</span>
+        <h4 class="mindmap-detail-title">Espécie Principal</h4>
+        <p class="mindmap-detail-desc">Definição completa, fundamento legal e efeitos jurídicos.</p>
+        <div class="mindmap-detail-example"><strong>💡 Exemplo prático:</strong> Caso clássico cobrado em prova.</div>
+        <div class="mindmap-detail-alert"><strong>⚠️ Ponto crítico:</strong> Regra ou prazo que não pode confundir.</div>
+        <a href="#especie-principal" class="mindmap-jump-btn">Explorar seção no artigo ➔</a>
+      </div>
+      <div class="mindmap-detail-item" data-node-panel="sub-2">
+        <span class="mindmap-detail-badge mindmap-detail-badge--alert">Pegadinha de Prova</span>
+        <h4 class="mindmap-detail-title">Exceção / Pegadinha</h4>
+        <p class="mindmap-detail-desc">Por que esta hipótese foge à regra geral e derruba candidatos.</p>
+        <div class="mindmap-detail-alert"><strong>⚠️ Cuidado:</strong> Armadilha recorrente de prova.</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
 • Pergunta de Fixação (Spoiler):
 <details class="estudo-spoiler mb-4">
   <summary>❓ Pergunta de Fixação: ...?</summary>
