@@ -309,22 +309,34 @@ export function hydrateMindMapsInContainer(container: HTMLElement): void {
     const nodes = Array.from(root.querySelectorAll<HTMLElement>(".mindmap-node[data-node], .map-node-group[data-node]"));
     if (nodes.length === 0) return;
 
+    const isAlreadyHydrated = root.getAttribute("data-mindmap-hydrated") === "true";
+
     let selectedId = "";
     nodes.forEach((node) => {
       if (node.tagName.toLowerCase() !== "button") {
         if (!node.hasAttribute("role")) node.setAttribute("role", "button");
         if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "0");
       }
-      if (node.getAttribute("aria-selected") === "true" && !selectedId) {
+      if (isAlreadyHydrated && node.getAttribute("aria-selected") === "true" && !selectedId) {
         selectedId = (node.getAttribute("data-node") || "").trim();
       }
     });
 
     if (!selectedId) {
-      const activePanel = root.querySelector<HTMLElement>(".mindmap-detail-item.active[data-node-panel]");
-      selectedId =
-        (activePanel?.getAttribute("data-node-panel") || "").trim() ||
-        (nodes[0]?.getAttribute("data-node") || "").trim();
+      if (!isAlreadyHydrated) {
+        // Na carga inicial, seleciona sempre o nó raiz (pai de todos os demais)
+        const rootNode =
+          nodes.find((node) => node.classList.contains("mindmap-node--root")) ||
+          nodes.find((node) => !(node.getAttribute("data-parent") || "").trim()) ||
+          nodes[0];
+        selectedId = (rootNode?.getAttribute("data-node") || "").trim();
+        root.setAttribute("data-mindmap-hydrated", "true");
+      } else {
+        const activePanel = root.querySelector<HTMLElement>(".mindmap-detail-item.active[data-node-panel]");
+        selectedId =
+          (activePanel?.getAttribute("data-node-panel") || "").trim() ||
+          (nodes[0]?.getAttribute("data-node") || "").trim();
+      }
     }
 
     if (selectedId) {
@@ -426,6 +438,8 @@ export function handleDelegatedMindMapKeyDown(event: KeyboardEvent): boolean {
  * mantendo o `content_html` no banco 100% enxuto e declarativo.
  */
 export function stripGeneratedMindMapSvg(html: string): string {
-  if (!html || !html.includes("data-mindmap-generated")) return html;
-  return html.replace(/<svg\b[^>]*\bdata-mindmap-generated=["']true["'][^>]*>[\s\S]*?<\/svg>/gi, "");
+  if (!html) return html;
+  return html
+    .replace(/<svg\b[^>]*\bdata-mindmap-generated=["']true["'][^>]*>[\s\S]*?<\/svg>/gi, "")
+    .replace(/\s+data-mindmap-hydrated=["']true["']/gi, "");
 }

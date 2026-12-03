@@ -803,7 +803,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
       <div class="mindmap-stage">
         <div class="mindmap-tree">
           <div class="mindmap-col">
-            <div class="mindmap-node mindmap-node--root" role="button" tabindex="0" data-node="root" data-kind="all" aria-selected="false">
+            <div class="mindmap-node mindmap-node--root" role="button" tabindex="0" data-node="root" data-kind="all" aria-selected="true">
               <strong class="mindmap-node-title">Extinção do Ato</strong>
               <span class="mindmap-node-sub">Visão geral</span>
             </div>
@@ -825,7 +825,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
                 <strong class="mindmap-node-title">Revogação</strong>
                 <span class="mindmap-node-sub">Mérito · ex nunc</span>
               </div>
-              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="anulacao" data-parent="retirada" data-kind="volitivo" aria-selected="true">
+              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="anulacao" data-parent="retirada" data-kind="volitivo" aria-selected="false">
                 <strong class="mindmap-node-title">Anulação</strong>
                 <span class="mindmap-node-sub">Ilegalidade · ex tunc</span>
               </div>
@@ -843,7 +843,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
       </div>
     </div>
     <aside class="mindmap-detail-panel" aria-live="polite">
-      <div class="mindmap-detail-item" data-node-panel="root">
+      <div class="mindmap-detail-item active" data-node-panel="root">
         <span class="mindmap-detail-badge">Visão Geral</span>
         <h4 class="mindmap-detail-title">Extinção dos Atos Administrativos</h4>
         <p class="mindmap-detail-desc">Cessação definitiva dos efeitos jurídicos do ato pelo cumprimento natural ou por modalidades de retirada.</p>
@@ -866,7 +866,7 @@ export default function RichTextEditor({ value, onChange }: RichTextEditorProps)
         <p class="mindmap-detail-desc">Retirada de ato discricionário válido por conveniência e oportunidade, com efeitos prospectivos (<em>ex nunc</em>).</p>
         <div class="mindmap-detail-alert"><strong>⚠️ Pegadinha:</strong> O Poder Judiciário não revoga atos praticados pelos demais Poderes.</div>
       </div>
-      <div class="mindmap-detail-item active" data-node-panel="anulacao">
+      <div class="mindmap-detail-item" data-node-panel="anulacao">
         <span class="mindmap-detail-badge mindmap-detail-badge--lei">Desfazimento Volitivo</span>
         <h4 class="mindmap-detail-title">Anulação (Invalidação)</h4>
         <p class="mindmap-detail-desc">Desfazimento de ato ilegal ou ilegítimo pela Administração ou pelo Judiciário, com efeitos retroativos (<em>ex tunc</em>).</p>

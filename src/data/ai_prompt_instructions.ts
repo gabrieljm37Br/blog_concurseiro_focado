@@ -158,7 +158,7 @@ Regras obrigatórias do Mapa Mental (Linter 100/100):
 - Organize \`mindmap-tree\` em 2 ou 3 colunas \`<div class="mindmap-col">\` (Col 1: nó raiz \`mindmap-node--root\` sem \`data-parent\`; Col 2: troncos com \`data-parent="root"\`; Col 3 opcional: sub-ramos, podendo agrupar subconjuntos em \`<div class="mindmap-group-box"><span class="mindmap-group-label">Grupo</span>...</div>\`).
 - Variantes de cor nos nós: padrão (neutro), \`mindmap-node--root\` (raiz esmeralda), \`mindmap-node--volitivo\` ou \`mindmap-node--lei\` (destaque púrpura), \`mindmap-node--alert\` (exceção/pegadinha âmbar), \`mindmap-node--dica\` (esmeralda suave).
 - Variantes de badge no painel: padrão (azul), \`mindmap-detail-badge--lei\` (púrpura), \`mindmap-detail-badge--dica\` (esmeralda), \`mindmap-detail-badge--alert\` (âmbar).
-- TODO \`data-node="X"\` DEVE ter seu respectivo \`<div class="mindmap-detail-item" data-node-panel="X">\` dentro de \`<aside class="mindmap-detail-panel" aria-live="polite">\` (adicione a classe \`active\` no item correspondente ao nó com \`aria-selected="true"\`).
+- TODO \`data-node="X"\` DEVE ter seu respectivo \`<div class="mindmap-detail-item" data-node-panel="X">\` dentro de \`<aside class="mindmap-detail-panel" aria-live="polite">\` (marque SEMPRE o nó raiz \`root\` com \`aria-selected="true"\` e o respectivo \`data-node-panel="root"\` com a classe \`active\`).
 - Use SEMPRE \`<h4 class="mindmap-detail-title">\` dentro do painel lateral (NUNCA \`<h2>\` ou \`<h3>\`, para não poluir o Sumário ToC). No link \`mindmap-jump-btn\`, aponte \`href="#palavra-chave"\` para o tema de um \`<h2>\`/\`<h3>\` real do artigo.
 
 <div class="mindmap-card">
@@ -181,7 +181,7 @@ Regras obrigatórias do Mapa Mental (Linter 100/100):
       <div class="mindmap-stage">
         <div class="mindmap-tree">
           <div class="mindmap-col">
-            <div class="mindmap-node mindmap-node--root" role="button" tabindex="0" data-node="root" data-kind="all" aria-selected="false">
+            <div class="mindmap-node mindmap-node--root" role="button" tabindex="0" data-node="root" data-kind="all" aria-selected="true">
               <strong class="mindmap-node-title">Tema Central</strong>
               <span class="mindmap-node-sub">Visão geral</span>
             </div>
@@ -199,7 +199,7 @@ Regras obrigatórias do Mapa Mental (Linter 100/100):
           <div class="mindmap-col">
             <div class="mindmap-group-box">
               <span class="mindmap-group-label">Destaque Doutrinário</span>
-              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="sub-1" data-parent="ramo-2" data-kind="grupo-a" aria-selected="true">
+              <div class="mindmap-node mindmap-node--volitivo" role="button" tabindex="0" data-node="sub-1" data-parent="ramo-2" data-kind="grupo-a" aria-selected="false">
                 <strong class="mindmap-node-title">Espécie Principal</strong>
                 <span class="mindmap-node-sub">Palavra-chave · efeito</span>
               </div>
@@ -213,7 +213,7 @@ Regras obrigatórias do Mapa Mental (Linter 100/100):
       </div>
     </div>
     <aside class="mindmap-detail-panel" aria-live="polite">
-      <div class="mindmap-detail-item" data-node-panel="root">
+      <div class="mindmap-detail-item active" data-node-panel="root">
         <span class="mindmap-detail-badge">Visão Geral</span>
         <h4 class="mindmap-detail-title">Tema Central</h4>
         <p class="mindmap-detail-desc">Síntese estrutural do instituto e como a banca cobra a classificação.</p>
@@ -230,7 +230,7 @@ Regras obrigatórias do Mapa Mental (Linter 100/100):
         <h4 class="mindmap-detail-title">Tronco Ramificado</h4>
         <p class="mindmap-detail-desc">Explicação das subespécies derivadas deste tronco.</p>
       </div>
-      <div class="mindmap-detail-item active" data-node-panel="sub-1">
+      <div class="mindmap-detail-item" data-node-panel="sub-1">
         <span class="mindmap-detail-badge mindmap-detail-badge--lei">Grupo A</span>
         <h4 class="mindmap-detail-title">Espécie Principal</h4>
         <p class="mindmap-detail-desc">Definição completa, fundamento legal e efeitos jurídicos.</p>

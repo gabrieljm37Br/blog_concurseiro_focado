@@ -49,7 +49,8 @@ export function MindMapWorkspace({
   const stageRef = useRef<HTMLDivElement>(null);
   const initialId =
     defaultSelectedId ||
-    nodes.find((n) => n.column > 0)?.id ||
+    nodes.find((n) => n.variant === "root")?.id ||
+    nodes.find((n) => !n.parentId || n.column === 0)?.id ||
     nodes[0]?.id ||
     "";
 
