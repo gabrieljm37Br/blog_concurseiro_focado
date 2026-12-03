@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { isAdminUser } from "@/lib/adminAuth";
 import { extractStudyDataFromContentHtml } from "@/lib/articleSecurity";
+import { validateStudyMetadata } from "@/lib/studyMetadataSchema";
 import { restoreLatexFromRenderedHtml } from "@/lib/katexHelper";
 import { stripGeneratedMindMapSvg } from "@/lib/mindmapHelper";
 import { AI_SYSTEM_PROMPT_ARTIGOS, buildArticleAiPrompt } from "@/data/ai_prompt_instructions";
@@ -150,6 +151,137 @@ function clearAdminCache(): void {
       sessionStorage.removeItem(ADMIN_SUBCATS_CACHE_KEY);
     } catch {}
   }
+}
+
+function mergeUniqueByKey<T>(existing: T[], incoming: T[], getKey: (item: T) => string): T[] {
+  if (!incoming.length) return existing;
+  const seen = new Set(existing.map((item) => getKey(item).trim().toLowerCase()).filter(Boolean));
+  const merged = [...existing];
+  for (const item of incoming) {
+    const key = getKey(item).trim().toLowerCase();
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    merged.push(item);
+  }
+  return merged;
+}
+
+function mergeTagsString(existingTagsStr: string, incomingTags: string[]): string {
+  const existingList = (existingTagsStr || "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  return mergeUniqueByKey(existingList, incomingTags, (t) => t).join(", ");
+}
+
+interface ExtractedEmbeddedMetadata {
+  hasAnyMetadata: boolean;
+  tags: string[];
+  status: "published" | "draft" | "review" | "scheduled" | null;
+  scheduledAt: string | null;
+  flashcards: any[];
+  questions: any[];
+  simulados: any[];
+  infographics: any[];
+  cleanedHtml: string;
+}
+
+function extractEmbeddedMetadataFromHtml(rawHtml: string): ExtractedEmbeddedMetadata {
+  const empty: ExtractedEmbeddedMetadata = {
+    hasAnyMetadata: false,
+    tags: [],
+    status: null,
+    scheduledAt: null,
+    flashcards: [],
+    questions: [],
+    simulados: [],
+    infographics: [],
+    cleanedHtml: rawHtml,
+  };
+
+  if (
+    !rawHtml ||
+    !/<!--\s*(?:TAGS|STATUS|SCHEDULED_AT|STUDY_DATA_JSON_B64|STUDY_DATA_JSON)\s*:/i.test(rawHtml)
+  ) {
+    return empty;
+  }
+
+  let cleanedHtml = rawHtml;
+  let hasAnyMetadata = false;
+  let tags: string[] = [];
+  let status: "published" | "draft" | "review" | "scheduled" | null = null;
+  let scheduledAt: string | null = null;
+  let flashcards: any[] = [];
+  let questions: any[] = [];
+  let simulados: any[] = [];
+  let infographics: any[] = [];
+
+  const tagsMatch = rawHtml.match(/<!--\s*TAGS:\s*([\s\S]*?)\s*-->/i);
+  if (tagsMatch) {
+    const parsedTags = (tagsMatch[1] || "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (parsedTags.length > 0) {
+      tags = parsedTags;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*TAGS:\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const statusMatch = rawHtml.match(/<!--\s*STATUS:\s*([\s\S]*?)\s*-->/i);
+  if (statusMatch) {
+    const rawStatus = (statusMatch[1] || "").trim().toLowerCase();
+    if (
+      rawStatus === "published" ||
+      rawStatus === "draft" ||
+      rawStatus === "review" ||
+      rawStatus === "scheduled"
+    ) {
+      status = rawStatus;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*STATUS:\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const schedMatch = rawHtml.match(/<!--\s*SCHEDULED_AT:\s*([\s\S]*?)\s*-->/i);
+  if (schedMatch) {
+    const rawSched = (schedMatch[1] || "").trim();
+    if (rawSched) {
+      scheduledAt = rawSched;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*SCHEDULED_AT:\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const hasClosedStudyComment = /<!--\s*STUDY_DATA_JSON(?:_B64)?:\s*[\s\S]*?\s*-->/i.test(rawHtml);
+  if (hasClosedStudyComment) {
+    const rawStudyData = extractStudyDataFromContentHtml(rawHtml);
+    if (rawStudyData && typeof rawStudyData === "object") {
+      const validation = validateStudyMetadata(rawStudyData);
+      const parsed = (validation.data || rawStudyData) as Record<string, unknown>;
+      if (Array.isArray(parsed.flashcards)) flashcards = parsed.flashcards;
+      if (Array.isArray(parsed.questions)) questions = parsed.questions;
+      if (Array.isArray(parsed.simulados)) simulados = parsed.simulados;
+      if (Array.isArray(parsed.infographics)) infographics = parsed.infographics;
+      hasAnyMetadata = true;
+      cleanedHtml = cleanedHtml
+        .replace(/<!--\s*STUDY_DATA_JSON_B64:\s*[\s\S]*?\s*-->/gi, "")
+        .replace(/<!--\s*STUDY_DATA_JSON:\s*[\s\S]*?\s*-->/gi, "");
+    }
+  }
+
+  return {
+    hasAnyMetadata,
+    tags,
+    status,
+    scheduledAt,
+    flashcards,
+    questions,
+    simulados,
+    infographics,
+    cleanedHtml: cleanedHtml.replace(/\n{3,}/g, "\n\n").trim(),
+  };
 }
 
 export default function AdminPage() {
@@ -631,13 +763,63 @@ export default function AdminPage() {
       .replace(/^\s*(?:<!--[\s\S]*?-->\s*)?<h1[^>]*>[\s\S]*?<\/h1>/gi, "")
       .replace(/<h2[^>]*>\s*<img[^>]*src="data:image[^"]*"[^>]*\/?>\s*/gi, '<h2 class="text-xl sm:text-2xl font-bold font-outfit text-slate-900 dark:text-white mt-8 mb-4">')
 
-      .replace(/<!-- TAGS: [\s\S]*? -->/gi, "")
-      .replace(/<!-- STATUS: [\s\S]*? -->/gi, "")
-      .replace(/<!-- SCHEDULED_AT: [\s\S]*? -->/gi, "")
-      .replace(/<!-- STUDY_DATA_JSON_B64: [\s\S]*? -->/gi, "")
-      .replace(/<!-- STUDY_DATA_JSON: [\s\S]*? -->/gi, "")
+      .replace(/<!--\s*TAGS:\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*STATUS:\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*SCHEDULED_AT:\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*STUDY_DATA_JSON_B64:\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*STUDY_DATA_JSON:\s*[\s\S]*?\s*-->/gi, "")
       .replace(/,"points":\["Revisão rápida de pontos de alta incidência"\]\]\}?\s*-->/gi, "")
       .trim();
+  };
+
+  const handleEditorContentChange = (rawVal: string) => {
+    const extracted = extractEmbeddedMetadataFromHtml(rawVal);
+
+    if (!extracted.hasAnyMetadata) {
+      setFormData((prev) => ({ ...prev, content_html: rawVal }));
+      return;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      content_html: extracted.cleanedHtml,
+      tags: extracted.tags.length > 0 ? mergeTagsString(prev.tags, extracted.tags) : prev.tags,
+      status: extracted.status ?? prev.status,
+      scheduled_at: extracted.scheduledAt ?? prev.scheduled_at,
+    }));
+
+    if (extracted.flashcards.length > 0) {
+      setFlashcardsList((prev) =>
+        mergeUniqueByKey(prev, extracted.flashcards, (fc) => String(fc.question || ""))
+      );
+    }
+    if (extracted.questions.length > 0) {
+      setQuestionsList((prev) =>
+        mergeUniqueByKey(prev, extracted.questions, (q) => String(q.statement || ""))
+      );
+    }
+    if (extracted.simulados.length > 0) {
+      setSimuladosList((prev) =>
+        mergeUniqueByKey(prev, extracted.simulados, (s) => String(s.statement || ""))
+      );
+    }
+    if (extracted.infographics.length > 0) {
+      setInfographicsList((prev) =>
+        mergeUniqueByKey(prev, extracted.infographics, (info) => String(info.title || ""))
+      );
+    }
+
+    const summaryParts: string[] = [];
+    if (extracted.tags.length > 0) summaryParts.push(`${extracted.tags.length} tag(s)`);
+    if (extracted.flashcards.length > 0) summaryParts.push(`${extracted.flashcards.length} flashcard(s)`);
+    if (extracted.questions.length > 0) summaryParts.push(`${extracted.questions.length} questão(ões)`);
+    if (extracted.simulados.length > 0) summaryParts.push(`${extracted.simulados.length} simulado(s)`);
+    if (extracted.infographics.length > 0) summaryParts.push(`${extracted.infographics.length} infográfico(s)`);
+    if (extracted.status) summaryParts.push(`status "${extracted.status}"`);
+
+    if (summaryParts.length > 0) {
+      setStatusMessage(`✅ Importado automaticamente do HTML: ${summaryParts.join(", ")}!`);
+    }
   };
 
   const handleStartEditPost = async (post: DbPost) => {
@@ -1407,6 +1589,30 @@ export default function AdminPage() {
     e.preventDefault();
     setStatusMessage(editingPostId ? "Atualizando artigo no Supabase..." : "Salvando novo post no Supabase...");
 
+    // Fallback de segurança caso ainda existam comentários <!-- TAGS: --> / <!-- STUDY_DATA_JSON: --> no HTML
+    const embeddedMeta = extractEmbeddedMetadataFromHtml(formData.content_html);
+    const effectiveTagsStr =
+      embeddedMeta.tags.length > 0 ? mergeTagsString(formData.tags, embeddedMeta.tags) : formData.tags;
+    const effectiveStatus = formData.status || embeddedMeta.status || "published";
+    const effectiveScheduledAt = formData.scheduled_at || embeddedMeta.scheduledAt || "";
+
+    const mergedFlashcardsList =
+      embeddedMeta.flashcards.length > 0
+        ? mergeUniqueByKey(flashcardsList, embeddedMeta.flashcards, (fc) => String(fc.question || ""))
+        : flashcardsList;
+    const mergedQuestionsList =
+      embeddedMeta.questions.length > 0
+        ? mergeUniqueByKey(questionsList, embeddedMeta.questions, (q) => String(q.statement || ""))
+        : questionsList;
+    const mergedSimuladosList =
+      embeddedMeta.simulados.length > 0
+        ? mergeUniqueByKey(simuladosList, embeddedMeta.simulados, (s) => String(s.statement || ""))
+        : simuladosList;
+    const mergedInfographicsList =
+      embeddedMeta.infographics.length > 0
+        ? mergeUniqueByKey(infographicsList, embeddedMeta.infographics, (info) => String(info.title || ""))
+        : infographicsList;
+
     let cleanContentHtml = cleanArticleHtmlForStorage(formData.content_html);
 
     // Calcula o tempo de leitura ANTES de anexar comentários de metadados/JSON
@@ -1415,27 +1621,27 @@ export default function AdminPage() {
     const dynamicReadMinutes = Math.max(1, Math.ceil(wordCount / 200));
     const dynamicReadTime = `${dynamicReadMinutes} min de leitura`;
 
-    if (formData.tags && formData.tags.trim().length > 0) {
-      cleanContentHtml += `\n<!-- TAGS: ${formData.tags.trim()} -->`;
+    if (effectiveTagsStr && effectiveTagsStr.trim().length > 0) {
+      cleanContentHtml += `\n<!-- TAGS: ${effectiveTagsStr.trim()} -->`;
     }
-    cleanContentHtml += `\n<!-- STATUS: ${formData.status} -->`;
-    if (formData.status === "scheduled" && formData.scheduled_at) {
-      cleanContentHtml += `\n<!-- SCHEDULED_AT: ${formData.scheduled_at} -->`;
+    cleanContentHtml += `\n<!-- STATUS: ${effectiveStatus} -->`;
+    if (effectiveStatus === "scheduled" && effectiveScheduledAt) {
+      cleanContentHtml += `\n<!-- SCHEDULED_AT: ${effectiveScheduledAt} -->`;
     }
 
     // Embed Multi-Item Study Data JSON
     const studyDataJson = {
-      flashcards: flashcardsList.length > 0 ? flashcardsList : (formData.flashcardQuestion ? [{ id: Date.now(), question: formData.flashcardQuestion, answer: formData.flashcardAnswer, category: formData.subcategory || "Geral" }] : []),
-      questions: questionsList.length > 0 ? questionsList : (formData.questionStatement ? [{ id: Date.now(), banca: formData.questionBanca || formData.banca || "Cebraspe", ano: formData.questionAno || String(new Date().getFullYear()), orgao: formData.questionOrgao || "Concurso Público", type: formData.questionType || "multipla_escolha_5", statement: formData.questionStatement, options: formData.questionType === "certo_errado" ? ["Certo", "Errado"] : [formData.questionOptionA || "Opção A", formData.questionOptionB || "Opção B", formData.questionOptionC || "Opção C", formData.questionOptionD || "Opção D", formData.questionOptionE || "Opção E"], correctIndex: parseInt(formData.questionCorrectOption || "0", 10), explanation: formData.questionExplanation }] : []),
-      simulados: simuladosList.length > 0 ? simuladosList : (formData.simuladoStatement ? [{ id: Date.now(), type: formData.simuladoType || "multipla_escolha_4", statement: formData.simuladoStatement, options: formData.simuladoType === "certo_errado" ? ["Certo", "Errado"] : [formData.simuladoOptionA || "Opção A", formData.simuladoOptionB || "Opção B", formData.simuladoOptionC || "Opção C", formData.simuladoOptionD || "Opção D"], correctIndex: parseInt(formData.simuladoCorrectOption || "0", 10), explanation: formData.simuladoExplanation }] : []),
-      infographics: infographicsList.length > 0 ? infographicsList : (formData.infographicTitle ? [{ id: Date.now(), title: formData.infographicTitle, subtitle: formData.infographicSubtitle, summary: formData.infographicSummary, type: formData.infographicType, codeContent: infographicCode, points: ["Revisão rápida de alta incidência"] }] : [])
+      flashcards: mergedFlashcardsList.length > 0 ? mergedFlashcardsList : (formData.flashcardQuestion ? [{ id: Date.now(), question: formData.flashcardQuestion, answer: formData.flashcardAnswer, category: formData.subcategory || "Geral" }] : []),
+      questions: mergedQuestionsList.length > 0 ? mergedQuestionsList : (formData.questionStatement ? [{ id: Date.now(), banca: formData.questionBanca || formData.banca || "Cebraspe", ano: formData.questionAno || String(new Date().getFullYear()), orgao: formData.questionOrgao || "Concurso Público", type: formData.questionType || "multipla_escolha_5", statement: formData.questionStatement, options: formData.questionType === "certo_errado" ? ["Certo", "Errado"] : [formData.questionOptionA || "Opção A", formData.questionOptionB || "Opção B", formData.questionOptionC || "Opção C", formData.questionOptionD || "Opção D", formData.questionOptionE || "Opção E"], correctIndex: parseInt(formData.questionCorrectOption || "0", 10), explanation: formData.questionExplanation }] : []),
+      simulados: mergedSimuladosList.length > 0 ? mergedSimuladosList : (formData.simuladoStatement ? [{ id: Date.now(), type: formData.simuladoType || "multipla_escolha_4", statement: formData.simuladoStatement, options: formData.simuladoType === "certo_errado" ? ["Certo", "Errado"] : [formData.simuladoOptionA || "Opção A", formData.simuladoOptionB || "Opção B", formData.simuladoOptionC || "Opção C", formData.simuladoOptionD || "Opção D"], correctIndex: parseInt(formData.simuladoCorrectOption || "0", 10), explanation: formData.simuladoExplanation }] : []),
+      infographics: mergedInfographicsList.length > 0 ? mergedInfographicsList : (formData.infographicTitle ? [{ id: Date.now(), title: formData.infographicTitle, subtitle: formData.infographicSubtitle, summary: formData.infographicSummary, type: formData.infographicType, codeContent: infographicCode, points: ["Revisão rápida de alta incidência"] }] : [])
     };
 
     const studyDataB64Str = encodeURIComponent(JSON.stringify(studyDataJson));
     cleanContentHtml += `\n<!-- STUDY_DATA_JSON_B64: ${studyDataB64Str} -->`;
 
-    const isPublishedBool = formData.status === "published" || (
-      formData.status === "scheduled" && formData.scheduled_at && new Date(formData.scheduled_at) <= new Date()
+    const isPublishedBool = effectiveStatus === "published" || (
+      effectiveStatus === "scheduled" && effectiveScheduledAt && new Date(effectiveScheduledAt) <= new Date()
     );
 
     let flashcardsCountAcc = studyDataJson.flashcards.length;
@@ -1443,7 +1649,7 @@ export default function AdminPage() {
     let simuladosCountAcc = studyDataJson.simulados.length;
     let infographicsCountAcc = studyDataJson.infographics.length;
 
-    const parsedTagsArray = (formData.tags || "")
+    const parsedTagsArray = (effectiveTagsStr || "")
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean);
@@ -1461,8 +1667,8 @@ export default function AdminPage() {
       youtube_video_id: formData.youtube_video_id || null,
       is_published: isPublishedBool,
       admin_notes: formData.admin_notes || null,
-      status: formData.status,
-      scheduled_at: formData.status === "scheduled" && formData.scheduled_at ? formData.scheduled_at : null,
+      status: effectiveStatus,
+      scheduled_at: effectiveStatus === "scheduled" && effectiveScheduledAt ? effectiveScheduledAt : null,
       tags: parsedTagsArray,
       study_data: studyDataJson,
       flashcards_count: flashcardsCountAcc,
@@ -2551,7 +2757,7 @@ export default function AdminPage() {
             </label>
             <RichTextEditor
               value={formData.content_html}
-              onChange={(val) => setFormData({ ...formData, content_html: val })}
+              onChange={handleEditorContentChange}
             />
           </div>
 
