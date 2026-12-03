@@ -162,6 +162,11 @@ export function cleanAndSanitizeArticleHtml(rawHtml: string | null | undefined):
     // Remove comentários de metadados
     .replace(/<!--\s*STUDY_DATA_JSON_B64:[\s\S]*?-->/gi, "")
     .replace(/<!--\s*STUDY_DATA_JSON:[\s\S]*?-->/gi, "")
+    .replace(/<!--\s*(?:TITLE|T[IÍ]TULO):[\s\S]*?-->/gi, "")
+    .replace(/<!--\s*SLUG:[\s\S]*?-->/gi, "")
+    .replace(/<!--\s*(?:SUMMARY|RESUMO):[\s\S]*?-->/gi, "")
+    .replace(/<!--\s*(?:SUBCATEGORY|SUBCATEGORIA):[\s\S]*?-->/gi, "")
+    .replace(/<!--\s*BANCA:[\s\S]*?-->/gi, "")
     .replace(/<!--\s*TAGS:[\s\S]*?-->/gi, "")
     .replace(/<!--\s*STATUS:[\s\S]*?-->/gi, "")
     .replace(/<!--\s*SCHEDULED_AT:[\s\S]*?-->/gi, "")

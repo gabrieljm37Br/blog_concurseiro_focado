@@ -279,6 +279,8 @@ Regras obrigatórias do Mapa Mental (Linter 100/100):
    - \`simulados\`: 3+ questões inéditas \`{ id: "sim-1", type: "multipla_escolha_4" | "certo_errado", statement, options, correctIndex, explanation }\`.
    - \`infographics\`: \`[]\`.
 2. Anexe ao final do \`content_html\`:
+   \`<!-- TITLE: Título SEO (40 a 68 caracteres) -->\`
+   \`<!-- SUMMARY: Resumo chamativo para SEO/OpenGraph (140 a 240 caracteres) -->\`
    \`<!-- TAGS: Tag1, Tag2, ... -->\`
    \`<!-- STATUS: published -->\`
    \`<!-- STUDY_DATA_JSON_B64: <encodeURIComponent(JSON.stringify(study_data))> -->\`

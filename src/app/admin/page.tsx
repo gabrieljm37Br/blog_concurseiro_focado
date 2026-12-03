@@ -166,6 +166,17 @@ function mergeUniqueByKey<T>(existing: T[], incoming: T[], getKey: (item: T) => 
   return merged;
 }
 
+function slugifyArticleTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-");
+}
+
 function mergeTagsString(existingTagsStr: string, incomingTags: string[]): string {
   const existingList = (existingTagsStr || "")
     .split(",")
@@ -176,6 +187,11 @@ function mergeTagsString(existingTagsStr: string, incomingTags: string[]): strin
 
 interface ExtractedEmbeddedMetadata {
   hasAnyMetadata: boolean;
+  title: string | null;
+  slug: string | null;
+  summary: string | null;
+  subcategory: string | null;
+  banca: string | null;
   tags: string[];
   status: "published" | "draft" | "review" | "scheduled" | null;
   scheduledAt: string | null;
@@ -189,6 +205,11 @@ interface ExtractedEmbeddedMetadata {
 function extractEmbeddedMetadataFromHtml(rawHtml: string): ExtractedEmbeddedMetadata {
   const empty: ExtractedEmbeddedMetadata = {
     hasAnyMetadata: false,
+    title: null,
+    slug: null,
+    summary: null,
+    subcategory: null,
+    banca: null,
     tags: [],
     status: null,
     scheduledAt: null,
@@ -201,13 +222,20 @@ function extractEmbeddedMetadataFromHtml(rawHtml: string): ExtractedEmbeddedMeta
 
   if (
     !rawHtml ||
-    !/<!--\s*(?:TAGS|STATUS|SCHEDULED_AT|STUDY_DATA_JSON_B64|STUDY_DATA_JSON)\s*:/i.test(rawHtml)
+    !/<!--\s*(?:TITLE|T[IÍ]TULO|SLUG|SUMMARY|RESUMO|SUBCATEGORY|SUBCATEGORIA|BANCA|TAGS|STATUS|SCHEDULED_AT|STUDY_DATA_JSON_B64|STUDY_DATA_JSON)\s*:/i.test(
+      rawHtml
+    )
   ) {
     return empty;
   }
 
   let cleanedHtml = rawHtml;
   let hasAnyMetadata = false;
+  let title: string | null = null;
+  let slug: string | null = null;
+  let summary: string | null = null;
+  let subcategory: string | null = null;
+  let banca: string | null = null;
   let tags: string[] = [];
   let status: "published" | "draft" | "review" | "scheduled" | null = null;
   let scheduledAt: string | null = null;
@@ -215,6 +243,56 @@ function extractEmbeddedMetadataFromHtml(rawHtml: string): ExtractedEmbeddedMeta
   let questions: any[] = [];
   let simulados: any[] = [];
   let infographics: any[] = [];
+
+  const titleMatch = rawHtml.match(/<!--\s*(?:TITLE|T[IÍ]TULO):\s*([\s\S]*?)\s*-->/i);
+  if (titleMatch) {
+    const rawTitle = (titleMatch[1] || "").replace(/\s+/g, " ").trim();
+    if (rawTitle) {
+      title = rawTitle;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*(?:TITLE|T[IÍ]TULO):\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const slugMatch = rawHtml.match(/<!--\s*SLUG:\s*([\s\S]*?)\s*-->/i);
+  if (slugMatch) {
+    const rawSlug = slugifyArticleTitle(slugMatch[1] || "");
+    if (rawSlug) {
+      slug = rawSlug;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*SLUG:\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const summaryMatch = rawHtml.match(/<!--\s*(?:SUMMARY|RESUMO):\s*([\s\S]*?)\s*-->/i);
+  if (summaryMatch) {
+    const rawSummary = (summaryMatch[1] || "").replace(/\s+/g, " ").trim();
+    if (rawSummary) {
+      summary = rawSummary;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*(?:SUMMARY|RESUMO):\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const subcategoryMatch = rawHtml.match(/<!--\s*(?:SUBCATEGORY|SUBCATEGORIA):\s*([\s\S]*?)\s*-->/i);
+  if (subcategoryMatch) {
+    const rawSub = (subcategoryMatch[1] || "").replace(/\s+/g, " ").trim();
+    if (rawSub) {
+      subcategory = rawSub;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*(?:SUBCATEGORY|SUBCATEGORIA):\s*[\s\S]*?\s*-->/gi, "");
+  }
+
+  const bancaMatch = rawHtml.match(/<!--\s*BANCA:\s*([\s\S]*?)\s*-->/i);
+  if (bancaMatch) {
+    const rawBanca = (bancaMatch[1] || "").replace(/\s+/g, " ").trim();
+    if (rawBanca) {
+      banca = rawBanca;
+      hasAnyMetadata = true;
+    }
+    cleanedHtml = cleanedHtml.replace(/<!--\s*BANCA:\s*[\s\S]*?\s*-->/gi, "");
+  }
 
   const tagsMatch = rawHtml.match(/<!--\s*TAGS:\s*([\s\S]*?)\s*-->/i);
   if (tagsMatch) {
@@ -273,6 +351,11 @@ function extractEmbeddedMetadataFromHtml(rawHtml: string): ExtractedEmbeddedMeta
 
   return {
     hasAnyMetadata,
+    title,
+    slug,
+    summary,
+    subcategory,
+    banca,
     tags,
     status,
     scheduledAt,
@@ -763,6 +846,11 @@ export default function AdminPage() {
       .replace(/^\s*(?:<!--[\s\S]*?-->\s*)?<h1[^>]*>[\s\S]*?<\/h1>/gi, "")
       .replace(/<h2[^>]*>\s*<img[^>]*src="data:image[^"]*"[^>]*\/?>\s*/gi, '<h2 class="text-xl sm:text-2xl font-bold font-outfit text-slate-900 dark:text-white mt-8 mb-4">')
 
+      .replace(/<!--\s*(?:TITLE|T[IÍ]TULO):\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*SLUG:\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*(?:SUMMARY|RESUMO):\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*(?:SUBCATEGORY|SUBCATEGORIA):\s*[\s\S]*?\s*-->/gi, "")
+      .replace(/<!--\s*BANCA:\s*[\s\S]*?\s*-->/gi, "")
       .replace(/<!--\s*TAGS:\s*[\s\S]*?\s*-->/gi, "")
       .replace(/<!--\s*STATUS:\s*[\s\S]*?\s*-->/gi, "")
       .replace(/<!--\s*SCHEDULED_AT:\s*[\s\S]*?\s*-->/gi, "")
@@ -780,13 +868,27 @@ export default function AdminPage() {
       return;
     }
 
-    setFormData((prev) => ({
-      ...prev,
-      content_html: extracted.cleanedHtml,
-      tags: extracted.tags.length > 0 ? mergeTagsString(prev.tags, extracted.tags) : prev.tags,
-      status: extracted.status ?? prev.status,
-      scheduled_at: extracted.scheduledAt ?? prev.scheduled_at,
-    }));
+    setFormData((prev) => {
+      const nextTitle = extracted.title ?? prev.title;
+      const nextSlug = extracted.slug
+        ? extracted.slug
+        : extracted.title && (!editingPostId || !prev.slug.trim())
+        ? slugifyArticleTitle(extracted.title)
+        : prev.slug;
+
+      return {
+        ...prev,
+        title: nextTitle,
+        slug: nextSlug,
+        summary: extracted.summary ?? prev.summary,
+        subcategory: extracted.subcategory ?? prev.subcategory,
+        banca: extracted.banca ?? prev.banca,
+        content_html: extracted.cleanedHtml,
+        tags: extracted.tags.length > 0 ? mergeTagsString(prev.tags, extracted.tags) : prev.tags,
+        status: extracted.status ?? prev.status,
+        scheduled_at: extracted.scheduledAt ?? prev.scheduled_at,
+      };
+    });
 
     if (extracted.flashcards.length > 0) {
       setFlashcardsList((prev) =>
@@ -810,6 +912,11 @@ export default function AdminPage() {
     }
 
     const summaryParts: string[] = [];
+    if (extracted.title) summaryParts.push("título");
+    if (extracted.slug) summaryParts.push("slug");
+    if (extracted.summary) summaryParts.push("resumo");
+    if (extracted.subcategory) summaryParts.push("subcategoria");
+    if (extracted.banca) summaryParts.push("banca");
     if (extracted.tags.length > 0) summaryParts.push(`${extracted.tags.length} tag(s)`);
     if (extracted.flashcards.length > 0) summaryParts.push(`${extracted.flashcards.length} flashcard(s)`);
     if (extracted.questions.length > 0) summaryParts.push(`${extracted.questions.length} questão(ões)`);
@@ -1589,8 +1696,16 @@ export default function AdminPage() {
     e.preventDefault();
     setStatusMessage(editingPostId ? "Atualizando artigo no Supabase..." : "Salvando novo post no Supabase...");
 
-    // Fallback de segurança caso ainda existam comentários <!-- TAGS: --> / <!-- STUDY_DATA_JSON: --> no HTML
+    // Fallback de segurança caso ainda existam comentários <!-- TITLE: --> / <!-- SUMMARY: --> / <!-- TAGS: --> / <!-- STUDY_DATA_JSON: --> no HTML
     const embeddedMeta = extractEmbeddedMetadataFromHtml(formData.content_html);
+    const effectiveTitle = embeddedMeta.title || formData.title;
+    const effectiveSlug =
+      embeddedMeta.slug ||
+      formData.slug ||
+      (effectiveTitle ? slugifyArticleTitle(effectiveTitle) : "");
+    const effectiveSummary = embeddedMeta.summary || formData.summary;
+    const effectiveSubcategory = embeddedMeta.subcategory || formData.subcategory;
+    const effectiveBanca = embeddedMeta.banca || formData.banca;
     const effectiveTagsStr =
       embeddedMeta.tags.length > 0 ? mergeTagsString(formData.tags, embeddedMeta.tags) : formData.tags;
     const effectiveStatus = formData.status || embeddedMeta.status || "published";
@@ -1655,12 +1770,12 @@ export default function AdminPage() {
       .filter(Boolean);
 
     const postPayload: any = {
-      title: formData.title,
-      slug: formData.slug,
+      title: effectiveTitle,
+      slug: effectiveSlug,
       category_slug: formData.category_slug,
-      subcategory: formData.subcategory || null,
-      banca: formData.banca || null,
-      summary: formData.summary,
+      subcategory: effectiveSubcategory || null,
+      banca: effectiveBanca || null,
+      summary: effectiveSummary,
       content_html: cleanContentHtml,
       read_time: dynamicReadTime,
       featured_image: formData.featured_image,
